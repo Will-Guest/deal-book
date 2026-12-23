@@ -111,6 +111,20 @@ button{font:inherit;color:inherit}
 @media (min-width:752px){.hero{margin:16px 0 0;border-radius:16px}}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
 .panel h3{font-size:20px;font-weight:800}
+details.report{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+details.report summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;font-weight:700;font-size:17px;color:var(--green)}
+details.report summary::-webkit-details-marker{display:none}
+details.report summary::after{content:"+";font-size:26px;font-weight:400;line-height:1}
+details.report[open] summary::after{content:"\2212"}
+details.report summary span{margin-left:auto;font-weight:400;font-size:14px;color:var(--soft)}
+.rbody{font-size:16.5px;line-height:1.5;overflow-wrap:anywhere}
+.rbody h4{font-family:var(--display);font-size:18px;font-weight:800;margin:18px 0 6px}
+.rbody p{margin:8px 0}
+.rbody ul,.rbody ol{margin:6px 0;padding-left:22px}
+.rbody li{margin:5px 0}
+.rbody .trow{padding:8px 0;border-bottom:1px solid var(--line)}
+.rbody .trow b{display:block;font-weight:700}
+.rbody .trow span{display:block;color:var(--soft)}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px;margin-top:12px}
 .big .fig b{font-size:27px}
 .big .fig b.none{font-size:16px}
@@ -321,6 +335,27 @@ function bought(){
         fig('Rent a month', gbp(p.rent), '', 'Not yet') + '</div></div></button>'; }).join('') + '</div></section>' + stamp();
 }
 
+function fullReports(lg){
+  return (lg.reports || []).filter(function(r){ return r.body && r.body.length; }).map(function(r, i){
+    var title = /addendum/i.test(r.version || '') ? 'Read the update to the report' : 'Read the full report';
+    var out = '', list = '', kind = '', prev = '';
+    var flush = function(){ if (list) { out += (kind === 'n' ? '<ol>' : '<ul>') + list + (kind === 'n' ? '</ol>' : '</ul>'); list = ''; } };
+    r.body.forEach(function(ln){
+      var k = ln[0], t = ln[1];
+      if (k === 'b' || k === 'n') { if (list && kind !== k && !/^- /.test(t)) flush(); if (!list) kind = k; list += '<li>' + esc(t.replace(/^- /, '')) + '</li>'; prev = k; return; }
+      flush();
+      if (k === 'h') out += '<h4>' + esc(t) + '</h4>';
+      else if (k === 'r') {
+        if (prev !== 'r') { prev = 'r'; return; }          // first row of a table is its column names
+        var c = t.split(' | '); out += '<div class="trow"><b>' + esc(c[0]) + '</b>' + (c.length > 1 ? '<span>' + esc(c.slice(1).filter(Boolean).join(' · ')) + '</span>' : '') + '</div>';
+      }
+      else out += '<p>' + esc(t) + '</p>';
+      prev = k;
+    });
+    flush();
+    return '<details class="report"><summary>' + title + (r.read ? '<span>Written ' + esc(shortDate(r.read)) + '</span>' : '') + '</summary><div class="rbody">' + out + '</div></details>';
+  }).join('');
+}
 function legalPanel(p){
   if (p.legal){
     var cls = p.legal.verdict === 'Proceed' ? '' : p.legal.verdict === 'Reject' ? ' red' : ' amber';
@@ -331,7 +366,7 @@ function legalPanel(p){
     return '<div class="panel"><div class="top"><h3>Legal pack</h3><span class="pill' + cls + '">' + esc(word) + '</span></div>' +
       (p.legal.points.length ? '<ul class="points">' + p.legal.points.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
                              : '<p class="note">Nothing worrying found in the pack.</p>') +
-      (fees.length ? '<p class="note">' + esc(fees.join(' · ')) + '</p>' : '') + '</div>';
+      (fees.length ? '<p class="note">' + esc(fees.join(' · ')) + '</p>' : '') + fullReports(p.legal) + '</div>';
   }
   if (p.outcome || (p.auction && daysTo(p.auction) < 0)) return '';
   var s = p.legalStatus, t = '';
