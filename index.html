@@ -194,6 +194,12 @@ body.locked nav{display:none}
 
 @media (max-width:370px){.addr{font-size:20px}.big .fig b{font-size:23px}}
 .cards{display:flex;flex-direction:column;gap:14px}
+.cardwrap{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cardlinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cardlinks a,.cardlinks span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 8px;border-radius:14px;font-size:15.5px;line-height:1.2}
+.cardlinks a{border:2px solid var(--green);color:var(--green);font-weight:700;text-decoration:none;background:var(--card)}
+.cardlinks span{border:1px dashed var(--line);color:var(--soft)}
+.panel{scroll-margin-top:12px}
 @media (min-width:900px){.photo.nophoto{display:flex}.wrap{max-width:980px}.cards{display:grid;grid-template-columns:1fr 1fr;align-items:start}.agenda{display:grid;grid-template-columns:1fr 1fr}.month{max-width:640px}.agenda{align-items:start}}
 @media (prefers-reduced-motion:reduce){.card:active{transform:none}}
 </style>
@@ -294,6 +300,13 @@ function card(p){
     '<div class="figs">' + (p.maxbid == null ? fig('Guide price', gbp(p.guide), '', 'Not given') : '') + fig('Value when done', gbp(p.gdv), '', 'Not yet') + fig('Refurb', gbp(p.refurb), '', 'After the viewing') +
     fig('Our maximum', gbp(p.maxbid), 'bid', p.refurb != null ? 'Being worked out' : 'After the viewing') + '</div>' + say(p) + '</div></button>';
 }
+function hasReport(p){ return !!(p.legal && (p.legal.reports || []).some(function(r){ return r.body && r.body.length; })); }
+function cardLinks(p){
+  var ph = safeUrl(p.viewPhotos);
+  return '<div class="cardwrap">' + card(p) + '<div class="cardlinks">' +
+    (hasReport(p) ? '<a href="#p-' + esc(p.id) + '" data-report="' + esc(p.id) + '">Legal pack report</a>' : '<span>' + (p.legal ? 'Legal pack read' : 'No legal pack report yet') + '</span>') +
+    (ph ? '<a href="' + esc(ph) + '" target="_blank" rel="noopener">Viewing photos</a>' : '<span>No viewing photos yet</span>') + '</div></div>';
+}
 function row(p, right, small){
   var hasPhoto = !!safeUrl(p.photo);
   return '<button class="row' + (hasPhoto ? '' : ' nothumb') + '" data-go="' + esc(p.id) + '">' +
@@ -351,7 +364,7 @@ function home(){
         '<span class="under">' + pill(p) + '</span>'); }).join('') + '</div>' +
       (list.length > shown.length ? '<button class="more" data-more>Show all ' + list.length + '</button>' : '');
   }
-  else body = '<div class="cards">' + list.map(card).join('') + '</div>';
+  else body = '<div class="cards">' + list.map(chip === 'analysed' ? cardLinks : card).join('') + '</div>';
   view.innerHTML = '<h1>Current pipeline</h1>' +
     '<div class="chips" role="group" aria-label="Show">' + CHIPS.map(function(c){
       return '<button class="chip" data-chip="' + c[0] + '" aria-pressed="' + (c[0] === chip) + '">' + c[1] + '<span>' + g[c[0]].length + '</span></button>'; }).join('') + '</div>' +
@@ -439,6 +452,7 @@ function detail(p){
   h += legalPanel(p);
   if (p.viewing) h += '<div class="panel"><h3>Viewing</h3><p class="note" style="color:var(--ink)">' + (daysTo(p.viewing) >= 0 ? 'Booked for ' : 'We viewed it on ') + esc(longDate(p.viewing)) + '</p></div>';
   h += '<div class="links">' + (listing ? '<a class="main" href="' + esc(listing) + '" target="_blank" rel="noopener">See the listing and all its photos</a>' : '') +
+    (safeUrl(p.viewPhotos) ? '<a href="' + esc(safeUrl(p.viewPhotos)) + '" target="_blank" rel="noopener">See our viewing photos</a>' : '') +
     '<a href="https://maps.apple.com/?q=' + encodeURIComponent(where) + '" target="_blank" rel="noopener">Show it on the map</a></div>';
   view.innerHTML = h;
 }
@@ -529,7 +543,7 @@ function calendar(){
 }
 
 /* ---------- moving around ---------- */
-var sessionTab = 'properties', scrolls = {};
+var sessionTab = 'properties', scrolls = {}, wantReport = null;
 function route(){
   if (!DATA) return;
   var h = location.hash.slice(1);
@@ -540,15 +554,19 @@ function route(){
     var a = document.getElementById('tab-' + t);
     if (t === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  if (p) { detail(p); window.scrollTo(0, 0); }
+  if (p) { detail(p); window.scrollTo(0, 0);
+    if (wantReport === p.id) { var rp = view.querySelector('details.report'); if (rp) { rp.open = true; (rp.closest('.panel') || rp).scrollIntoView({block:'start'}); } }
+    else wantReport = null; }
   else {
+    wantReport = null;
     if (tab === 'calendar') calendar(); else if (tab === 'bought') bought(); else home();
     window.scrollTo(0, scrolls[tab] || 0);
   }
 }
 view.addEventListener('click', function(e){
-  var t = e.target.closest('[data-go],[data-back],[data-day],[data-clear],[data-more],[data-chip]');
+  var t = e.target.closest('[data-report],[data-go],[data-back],[data-day],[data-clear],[data-more],[data-chip]');
   if (!t) return;
+  if (t.dataset.report) { e.preventDefault(); scrolls[sessionTab] = window.scrollY; wantReport = t.dataset.report; location.hash = 'p-' + t.dataset.report; return; }
   if (t.dataset.go) { scrolls[sessionTab] = window.scrollY; location.hash = 'p-' + t.dataset.go; }
   else if ('back' in t.dataset) location.hash = sessionTab;
   else if (t.dataset.day) { picked = picked === t.dataset.day ? null : t.dataset.day; var y = window.scrollY; calendar(); window.scrollTo(0, y);
