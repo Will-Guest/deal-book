@@ -44,11 +44,10 @@ button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
 
 /* summary strip */
-.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
-.tally a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;text-decoration:none;color:inherit}
-.tally b{display:block;font-family:var(--display);font-weight:800;font-size:30px;line-height:1}
-.tally span{display:block;font-size:14.5px;color:var(--soft);margin-top:4px;line-height:1.25}
-
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:16px;max-width:640px}
+.chip{min-width:0;min-height:58px;padding:6px 2px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:700;font-size:14px;color:var(--ink);display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px;cursor:pointer}
+.chip span{font-family:var(--display);font-weight:800;font-size:21px;line-height:1.1}
+.chip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--card)}
 .group{display:flex;flex-direction:column;gap:14px;margin-top:34px;scroll-margin-top:16px}
 .group>header p{margin:4px 0 0;color:var(--soft);font-size:16.5px}
 .count{font-family:var(--body);font-weight:400;font-size:17px;color:var(--soft);margin-left:6px}
@@ -152,7 +151,26 @@ details.report summary span{margin-left:auto;font-weight:400;font-size:14px;colo
 .dots{display:flex;gap:3px;height:9px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--amber)}
 .dot.view{background:transparent;border:2px solid var(--green)}
-.agenda{display:flex;flex-direction:column;gap:10px}
+.agenda{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.agenda.slim{gap:8px}
+h2.quiet{font-size:19px;color:var(--soft)}
+.dot.fri{border-radius:2px;background:var(--green)}
+.house{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.house summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;min-height:56px}
+.house summary::-webkit-details-marker{display:none}
+.house summary .dot,.lot.solo .dot{flex:none}
+.house summary .t{flex:1;min-width:0}
+.house summary b,.lot b{display:block;font-weight:700;line-height:1.25}
+.house summary small,.lot small{display:block;color:var(--soft);font-size:15px;line-height:1.3;margin-top:1px}
+.house summary em,.lot em{flex:none;font-style:normal;color:var(--soft);font-size:15px;text-align:right;line-height:1.3}
+.house summary::after{content:"+";flex:none;font-size:24px;line-height:1;color:var(--green);width:16px;text-align:center}
+.house[open] summary::after{content:"\2212"}
+.lots{border-top:1px solid var(--line);padding:2px 14px 6px}
+.lot{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;font:inherit;color:inherit;cursor:pointer}
+.lot:last-child{border-bottom:0}
+.lot > span:not(.dot){flex:1;min-width:0}
+.lot em b{color:var(--green)}
+.lot.solo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-height:56px}
 
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;
   padding:8px 12px calc(8px + env(safe-area-inset-bottom));z-index:5}
@@ -176,7 +194,7 @@ body.locked nav{display:none}
 
 @media (max-width:370px){.addr{font-size:20px}.big .fig b{font-size:23px}}
 .cards{display:flex;flex-direction:column;gap:14px}
-@media (min-width:900px){.photo.nophoto{display:flex}.wrap{max-width:980px}.cards{display:grid;grid-template-columns:1fr 1fr;align-items:start}.agenda{display:grid;grid-template-columns:1fr 1fr}.month,.tally{max-width:640px}}
+@media (min-width:900px){.photo.nophoto{display:flex}.wrap{max-width:980px}.cards{display:grid;grid-template-columns:1fr 1fr;align-items:start}.agenda{display:grid;grid-template-columns:1fr 1fr}.month{max-width:640px}.agenda{align-items:start}}
 @media (prefers-reduced-motion:reduce){.card:active{transform:none}}
 </style>
 </head>
@@ -201,7 +219,7 @@ var store = { get: function(k){ try { return localStorage.getItem(k); } catch(e)
               del: function(k){ try { localStorage.removeItem(k); } catch(e){} } };
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-function gbp(n){ return n == null ? null : '£' + Math.round(n).toLocaleString('en-GB'); }
+function gbp(n){ return n == null ? null : (n < 0 ? '-' : '') + '£' + Math.abs(Math.round(n)).toLocaleString('en-GB'); }
 function d(s){ var a = s.slice(0,10).split('-').map(Number); return new Date(a[0], a[1]-1, a[2]); }
 function longDate(s){ return d(s).toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'}); }
 function shortDate(s){ return d(s).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'}); }
@@ -290,37 +308,54 @@ function stamp(){
   return h;
 }
 
-var showAllSpotted = false, showAllGone = false;
+var CHIPS = [['archived','Archived'],['seen','Seen'],['viewed','Viewed'],['analysed','Analysed'],['bought','Bought']];
+var CHIPNOTE = { archived:'Rejected, or sold to someone else, in the last two months. Newest first.',
+  seen:'Passed the first check. Not viewed yet.', viewed:'Viewed. The maximum comes once the refurb is priced.',
+  analysed:'Viewed and priced. Auctions coming up first.', bought:'Properties we have won.' };
+var chip = store.get('dbk_chip') || 'analysed', showAll = {};
+function bucket(p){
+  if (p.outcome === 'won') return 'bought';
+  if (p.outcome) return 'archived';
+  if (p.maxbid != null || ['Numbers Analysed','Legal pack clear','Registered'].indexOf(p.stage) >= 0) return 'analysed';
+  if (p.stage === 'Viewed' || p.refurb != null) return 'viewed';
+  return 'seen';
+}
+function whyText(p){
+  var w = String(p.why || '').replace(/\s*\((?:[^()]*\b(?:will|ben|claude)\b[^()]*)\)/gi, '').replace(/^(rejected|reject)\s*[:\-–]\s*/i, '').replace(/\s+([.,;])/g, '$1').trim();
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : '';
+}
+function shortWhy(w){
+  var m = /^(.{25,110}?[.!?])(\s|$)/.exec(w);
+  return m ? m[1] : (w.length > 110 ? w.slice(0, 107).replace(/\s+\S*$/, '') + '…' : w);
+}
 function home(){
-  var g = {auction:[], gone:[], numbers:[], looking:[], spotted:[], won:[]};
-  P.forEach(function(p){ g[group(p)].push(p); });
-  g.auction.sort(function(a,b){ return a.auction.localeCompare(b.auction); });
-  g.gone.sort(function(a,b){ return (b.auction||'').localeCompare(a.auction||''); });
-  g.numbers.sort(function(a,b){ return (b.maxbid - b.guide) - (a.maxbid - a.guide); });
-  var live = P.length - g.won.length - g.gone.length;
-  var sec = function(id, title, note, list, body){
-    return list.length ? '<section class="group" id="' + id + '"><header><h2>' + title + '<span class="count">' + list.length + '</span></h2>' +
-      (note ? '<p>' + note + '</p>' : '') + '</header>' + body + '</section>' : '';
-  };
-  var cards = function(list){ return '<div class="cards">' + list.map(card).join('') + '</div>'; };
-  var spotted = showAllSpotted ? g.spotted : g.spotted.slice(0, 6);
-  var gone = showAllGone ? g.gone : g.gone.slice(0, 4);
-  view.innerHTML = '<h1>The deal book</h1><p class="sub">' + live + ' properties we are looking at.</p>' +
-    '<div class="tally">' +
-      '<a href="#calendar"><b class="num">' + g.auction.length + '</b><span>' + (g.auction.length === 1 ? 'auction' : 'auctions') + ' coming up</span></a>' +
-      '<a href="#s-numbers" data-jump="s-numbers"><b class="num">' + (g.numbers.length + g.auction.filter(function(p){return p.maxbid!=null;}).length) + '</b><span>with a maximum worked out</span></a>' +
-      '<a href="#bought"><b class="num">' + g.won.length + '</b><span>bought so far</span></a></div>' +
-    sec('s-auction', 'Coming to auction', 'Soonest first.', g.auction, cards(g.auction)) +
-    sec('s-numbers', 'Numbers done', 'Viewed and priced. Biggest gap between the guide and our maximum first.', g.numbers, cards(g.numbers)) +
-    sec('s-looking', 'Being looked at', 'Viewed, or about to be. The maximum comes once the refurb is priced.', g.looking, cards(g.looking)) +
-    sec('s-gone', 'Auction just gone', 'From the last month, newest first.', g.gone, '<div class="agenda">' + gone.map(function(p){
-      return row(p, '', esc(p.area) + (p.auction ? ' · ' + esc(shortDate(p.auction)) : '') + (p.maxbid != null ? '<br>Our maximum was ' + esc(gbp(p.maxbid)) : '') +
+  var g = {archived:[], seen:[], viewed:[], analysed:[], bought:[]};
+  P.forEach(function(p){ g[bucket(p)].push(p); });
+  var soon = function(p){ return p.auction && daysTo(p.auction) >= 0 ? daysTo(p.auction) : 9999; };
+  g.analysed.sort(function(a,b){ return soon(a) - soon(b) || ((b.maxbid||0) - (b.guide||0)) - ((a.maxbid||0) - (a.guide||0)); });
+  g.viewed.sort(function(a,b){ return (b.viewing||'').localeCompare(a.viewing||''); });
+  var vsoon = function(p){ return p.viewing && daysTo(p.viewing) >= 0 ? daysTo(p.viewing) : 9999; };
+  g.seen.sort(function(a,b){ return vsoon(a) - vsoon(b) || a.name.localeCompare(b.name); });
+  g.bought.sort(function(a,b){ return (b.auction||'').localeCompare(a.auction||''); });
+  g.archived.sort(function(a,b){ return (b.edited||b.auction||'').localeCompare(a.edited||a.auction||''); });
+  if (!g[chip]) chip = 'analysed';
+  var list = g[chip], body = '';
+  if (!list.length) body = '<p class="note">Nothing here at the moment.</p>';
+  else if (chip === 'seen' || chip === 'archived') {
+    var shown = showAll[chip] ? list : list.slice(0, 12);
+    body = '<div class="agenda">' + shown.map(function(p){
+      if (chip === 'seen') return row(p, p.gdv ? 'worth<br><b class="num" style="color:var(--ink)">' + esc(gbp(p.gdv)) + '</b>' : '',
+        esc(p.area) + (p.guide ? ' · guide ' + esc(gbp(p.guide)) : '') + (p.viewing && daysTo(p.viewing) >= 0 ? '<br>Viewing ' + esc(shortDate(p.viewing)) : ''));
+      var w = whyText(p);
+      return row(p, '', esc(p.area) + (p.guide ? ' · guide ' + esc(gbp(p.guide)) : '') + (w ? '<br>' + esc(shortWhy(w)) : '') +
         '<span class="under">' + pill(p) + '</span>'); }).join('') + '</div>' +
-      (g.gone.length > gone.length ? '<button class="more" data-moregone>Show all ' + g.gone.length + '</button>' : '')) +
-    sec('s-spotted', 'Spotted', 'Passed the first check. No viewing yet.', g.spotted, '<div class="agenda">' + spotted.map(function(p){
-      return row(p, p.gdv ? 'worth<br><b class="num" style="color:var(--ink)">' + esc(gbp(p.gdv)) + '</b>' : ''); }).join('') + '</div>' +
-      (g.spotted.length > spotted.length ? '<button class="more" data-more>Show all ' + g.spotted.length + '</button>' : '')) +
-    stamp();
+      (list.length > shown.length ? '<button class="more" data-more>Show all ' + list.length + '</button>' : '');
+  }
+  else body = '<div class="cards">' + list.map(card).join('') + '</div>';
+  view.innerHTML = '<h1>Current pipeline</h1>' +
+    '<div class="chips" role="group" aria-label="Show">' + CHIPS.map(function(c){
+      return '<button class="chip" data-chip="' + c[0] + '" aria-pressed="' + (c[0] === chip) + '">' + c[1] + '<span>' + g[c[0]].length + '</span></button>'; }).join('') + '</div>' +
+    '<section class="group" style="margin-top:14px"><p class="note" style="margin:0">' + CHIPNOTE[chip] + '</p>' + body + '</section>' + stamp();
 }
 
 function bought(){
@@ -389,7 +424,10 @@ function detail(p){
   h += '<div class="panel"><h3>The numbers</h3>' + whenLine(p) + '<div class="big">' +
     fig('Guide price', gbp(p.guide), '', 'Not given') + fig('Value when done', gbp(p.gdv), '', 'Not yet') +
     fig('Refurb', gbp(p.refurb), '', 'After the viewing') + fig(group(p) === 'won' || p.outcome ? 'Our maximum was' : 'Our maximum', gbp(p.maxbid), 'bid', p.refurb != null ? 'Being worked out' : 'After the viewing') +
-    fig('Rent a month', gbp(p.rent), '', 'Not yet') + '</div>' + ladder(p) + (p.outcome ? '' : say(p)) +
+    fig('Rent a month', gbp(p.rent), '', 'Not yet') +
+    (p.cashflow != null ? fig('Cashflow a year', gbp(p.cashflow), '', '') : '') +
+    (p.left != null ? fig('Money left in after 3 years', gbp(p.left), '', '') : '') + '</div>' + ladder(p) + (p.outcome ? '' : say(p)) +
+    (p.cashflow != null || p.left != null ? '<p class="note">Cashflow and money left in are worked out as if we buy at our maximum.</p>' : '') +
     (p.estimate && p.gdv ? '<p class="note">The value is a first estimate from nearby sales. It gets checked after the viewing.</p>' : '') +
     (p.seller ? '<p class="note">Sold by ' + esc(p.seller.replace(/\s+covering\s.*$/i, '')) + (p.method ? ' · ' + esc(p.method === 'Modern method' ? 'online auction' : p.method.toLowerCase()) : '') + '</p>' : '') + '</div>';
   if (p.scope && p.scope.length){
@@ -397,6 +435,7 @@ function detail(p){
       p.scope.map(function(s){ return '<li><span>' + esc(s.item) + '</span><span class="num">' + esc(gbp(s.cost)) + '</span></li>'; }).join('') +
       (p.refurb ? '<li class="total"><span>Total, with a safety margin</span><span class="num">' + esc(gbp(p.refurb)) + '</span></li>' : '') + '</ul></div>';
   }
+  if (p.outcome && p.outcome !== 'won' && whyText(p)) h += '<div class="panel"><h3>Why it is archived</h3><p class="note" style="color:var(--ink)">' + esc(whyText(p)) + '</p></div>';
   h += legalPanel(p);
   if (p.viewing) h += '<div class="panel"><h3>Viewing</h3><p class="note" style="color:var(--ink)">' + (daysTo(p.viewing) >= 0 ? 'Booked for ' : 'We viewed it on ') + esc(longDate(p.viewing)) + '</p></div>';
   h += '<div class="links">' + (listing ? '<a class="main" href="' + esc(listing) + '" target="_blank" rel="noopener">See the listing and all its photos</a>' : '') +
@@ -405,33 +444,70 @@ function detail(p){
 }
 
 var picked = null;
+function houseName(x){ return String(x || '').replace(/\s+covering\s.*$/i, '').replace(/\s*\/.*$/, '').trim(); }
+function houseKey(x){ return houseName(x).toLowerCase().replace(/\b(property|auctions?|auctioneers?|nationwide|residential|kal sangra)\b/g, '').replace(/[^a-z0-9]/g, ''); }
+function isoDay(dt){ return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0'); }
+function thisFriday(){ var f = new Date(today); f.setDate(f.getDate() + (5 - f.getDay() + 7) % 7); return isoDay(f); }   // Saturday and Sunday roll to the Friday after
 function events(){
-  var ev = [];
+  var ev = [], groups = {};
   P.forEach(function(p){
-    if (p.auction && group(p) !== 'won') ev.push({date:p.auction.slice(0,10), kind:'auction', p:p});
+    if (p.lite) return;
+    if (p.auction && p.outcome !== 'won') {
+      var date = p.auction.slice(0,10), k = date + '|' + (houseKey(p.seller) || 'x');
+      var gr = groups[k];
+      if (!gr) { gr = groups[k] = {date:date, kind:'sale', name:houseName(p.seller), online:0, lots:[]}; ev.push(gr); }
+      if (houseName(p.seller) && (!gr.name || houseName(p.seller).length < gr.name.length)) gr.name = houseName(p.seller);
+      if (p.method === 'Modern method') gr.online++;
+      gr.lots.push(p);
+    }
     if (p.viewing) ev.push({date:p.viewing.slice(0,10), kind:'view', p:p});
   });
-  return ev.sort(function(a,b){ return a.date.localeCompare(b.date); });
+  var agents = P.filter(function(p){ return !p.lite && !p.outcome && !p.auction && p.method !== 'Auction'; });
+  var rank = {analysed:0, viewed:1, seen:2};
+  agents.sort(function(a,b){ return rank[bucket(a)] - rank[bucket(b)] || a.name.localeCompare(b.name); });
+  if (agents.length) ev.push({date:thisFriday(), kind:'fri', name:'Estate agent round-up', lots:agents});
+  var order = {sale:0, fri:1, view:2};
+  return ev.sort(function(a,b){ return a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]; });
+}
+function lotNote(p){
+  if (p.outcome === 'outbid') return 'Sold to someone else';
+  if (p.outcome === 'missed') return 'Missed it';
+  if (p.outcome) return 'We passed';
+  if (p.auction && daysTo(p.auction) < 0) return 'Result not in yet';
+  if (p.maxbid != null) return 'Our maximum<br><b class="num">' + esc(gbp(p.maxbid)) + '</b>';
+  if (p.stage === 'Viewed' || p.refurb != null) return 'Viewed, being priced';
+  if (p.viewing && daysTo(p.viewing) >= 0) return 'Viewing ' + esc(shortDate(p.viewing));
+  return 'Not viewed yet';
+}
+function lotRow(p, withSeller){
+  var bits = [esc(p.area)];
+  if (p.lot) bits.push('lot ' + esc(p.lot));
+  if (withSeller && p.seller) bits.push(esc(houseName(p.seller)));
+  return '<button class="lot" data-go="' + esc(p.id) + '"><span><b>' + esc(p.name) + '</b><small>' + bits.filter(Boolean).join(' · ') + '</small></span><em>' + lotNote(p) + '</em></button>';
+}
+function evItem(e, open){
+  if (e.kind === 'view') return '<button class="lot solo" data-go="' + esc(e.p.id) + '"><span class="dot view"></span><span><b>' + esc(e.p.name) + '</b><small>Viewing · ' + esc(shortDate(e.date)) + ' · ' + esc(e.p.area) + '</small></span><em>' + esc(countdown(e.date)) + '</em></button>';
+  var n = e.lots.length, what = e.kind === 'fri' ? n + (n === 1 ? ' property' : ' properties') + ' with estate agents'
+    : (e.online === n ? 'online auction' : 'auction') + ' · ' + n + (n === 1 ? ' lot' : ' lots') + ' we are looking at';
+  return '<details class="house"' + (open ? ' open' : '') + '><summary><span class="dot' + (e.kind === 'fri' ? ' fri' : '') + '"></span><span class="t"><b>' +
+    esc(e.name || 'Auction') + '</b><small>' + esc(shortDate(e.date)) + ' · ' + what + '</small></span><em>' + esc(countdown(e.date)) + '</em></summary>' +
+    '<div class="lots">' + e.lots.map(function(p){ return lotRow(p, e.kind === 'fri'); }).join('') + '</div></details>';
 }
 function calendar(){
   var ev = events(), byDay = {};
   ev.forEach(function(e){ (byDay[e.date] = byDay[e.date] || []).push(e); });
-  var iso = function(dt){ return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0'); };
+  var iso = isoDay;
   var last = ev.length ? d(ev[ev.length-1].date) : today;
-  var evRow = function(e){
-    return row(e.p, esc(countdown(e.date)), (e.kind === 'auction' ? 'Auction' : 'Viewing') + ' · ' + esc(shortDate(e.date)) +
-      (e.kind === 'auction' && e.p.maxbid != null && !e.p.outcome ? ' · our maximum ' + esc(gbp(e.p.maxbid)) : '')); };
   var coming = ev.filter(function(e){ return e.date >= iso(today); });
-  var h = '<h1>Calendar</h1><p class="sub">Auctions and viewings. Tap a day with a dot to see what is on.</p>';
-  if (!picked) h += '<section class="group" style="margin-top:22px"><header><h2>Coming up</h2></header>' +
-    (coming.length ? '<div class="agenda">' + coming.map(evRow).join('') + '</div>' : '<p class="note">Nothing in the diary yet.</p>') + '</section>';
-  h += '<div class="key" style="margin-top:26px;font-size:15px"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Auction</span>' +
-    '<span><span class="dot view" style="display:inline-block;margin-right:6px"></span>Viewing</span></div>';
+  var h = '<h1>Calendar</h1><p class="sub">Tap a day with a dot to see what is on.</p>' +
+    '<div class="key" style="margin-top:14px;font-size:15px"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Auction</span>' +
+    '<span><span class="dot view" style="display:inline-block;margin-right:6px"></span>Viewing</span>' +
+    '<span><span class="dot fri" style="display:inline-block;margin-right:6px"></span>Estate agent round-up</span></div>';
   var m = new Date(today.getFullYear(), today.getMonth(), 1);
   var lastDay = last > today ? last : today;
   var end = new Date(lastDay.getFullYear(), lastDay.getMonth(), 1);
   for (var guard = 0; m <= end && guard < 8; m.setMonth(m.getMonth()+1), guard++){
-    h += '<section class="month"' + (guard === 0 ? ' style="margin-top:12px"' : '') + '><h2>' + esc(m.toLocaleDateString('en-GB', {month:'long', year:'numeric'})) + '</h2><div class="grid">' +
+    h += '<section class="month"' + (guard === 0 ? ' style="margin-top:16px"' : '') + '><h2>' + esc(m.toLocaleDateString('en-GB', {month:'long', year:'numeric'})) + '</h2><div class="grid">' +
       ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){ return '<div class="dow">' + x + '</div>'; }).join('');
     var lead = (m.getDay() + 6) % 7, n = new Date(m.getFullYear(), m.getMonth()+1, 0).getDate();
     for (var i = 0; i < lead; i++) h += '<div></div>';
@@ -439,14 +515,16 @@ function calendar(){
       var key = iso(new Date(m.getFullYear(), m.getMonth(), j)), list = byDay[key] || [];
       var cls = ['day', list.length ? 'has' : '', key === iso(today) ? 'today' : '', key < iso(today) ? 'gone' : '', key === picked ? 'sel' : ''].join(' ');
       var kinds = []; list.forEach(function(e){ if (kinds.indexOf(e.kind) < 0) kinds.push(e.kind); });
-      var dots = '<span class="dots">' + kinds.map(function(k){ return '<span class="dot' + (k === 'view' ? ' view' : '') + '"></span>'; }).join('') + '</span>';
+      var dots = '<span class="dots">' + kinds.map(function(k){ return '<span class="dot' + (k === 'view' ? ' view' : k === 'fri' ? ' fri' : '') + '"></span>'; }).join('') + '</span>';
       h += list.length ? '<button class="' + cls + '" data-day="' + key + '" aria-label="' + esc(longDate(key)) + ', ' + list.length + ' on">' + j + dots + '</button>'
                        : '<div class="' + cls + '">' + j + '<span class="dots"></span></div>';
     }
     h += '</div></section>';
-    if (picked && picked.slice(0,7) === iso(m).slice(0,7)) h += '<section class="group" id="picked" style="margin-top:18px"><header><h2>' + esc(longDate(picked)) + '</h2></header><div class="agenda">' +
-      (byDay[picked] || []).map(evRow).join('') + '</div><button class="more" data-clear>Show everything coming up</button></section>';
+    if (picked && picked.slice(0,7) === iso(m).slice(0,7)) h += '<section class="group" id="picked" style="margin-top:18px"><header><h2>' + esc(longDate(picked)) + '</h2></header><div class="agenda slim">' +
+      (byDay[picked] || []).map(function(e){ return evItem(e, true); }).join('') + '</div><button class="more" data-clear>Close this day</button></section>';
   }
+  h += '<section class="group" style="margin-top:30px"><header><h2 class="quiet">Coming up</h2></header>' +
+    (coming.length ? '<div class="agenda slim">' + coming.map(function(e){ return evItem(e, false); }).join('') + '</div>' : '<p class="note">Nothing in the diary yet.</p>') + '</section>';
   view.innerHTML = h + stamp();
 }
 
@@ -469,16 +547,15 @@ function route(){
   }
 }
 view.addEventListener('click', function(e){
-  var t = e.target.closest('[data-go],[data-back],[data-day],[data-clear],[data-more],[data-moregone],[data-jump]');
+  var t = e.target.closest('[data-go],[data-back],[data-day],[data-clear],[data-more],[data-chip]');
   if (!t) return;
   if (t.dataset.go) { scrolls[sessionTab] = window.scrollY; location.hash = 'p-' + t.dataset.go; }
   else if ('back' in t.dataset) location.hash = sessionTab;
   else if (t.dataset.day) { picked = picked === t.dataset.day ? null : t.dataset.day; var y = window.scrollY; calendar(); window.scrollTo(0, y);
     var el = document.getElementById('picked'); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'}); }
-  else if ('clear' in t.dataset) { picked = null; calendar(); window.scrollTo(0, 0); }
-  else if ('moregone' in t.dataset) { showAllGone = true; var y3 = window.scrollY; home(); window.scrollTo(0, y3); }
-  else if ('more' in t.dataset) { showAllSpotted = true; var y2 = window.scrollY; home(); window.scrollTo(0, y2); }
-  else if (t.dataset.jump) { e.preventDefault(); var s = document.getElementById(t.dataset.jump); if (s) s.scrollIntoView({behavior:'smooth'}); }
+  else if ('clear' in t.dataset) { picked = null; var y4 = window.scrollY; calendar(); window.scrollTo(0, y4); }
+  else if (t.dataset.chip) { chip = t.dataset.chip; store.set('dbk_chip', chip); home(); window.scrollTo(0, 0); }
+  else if ('more' in t.dataset) { showAll[chip] = true; var y2 = window.scrollY; home(); window.scrollTo(0, y2); }
 });
 document.querySelector('nav').addEventListener('click', function(e){
   var a = e.target.closest('a'); if (!a) return;
@@ -490,7 +567,7 @@ addEventListener('hashchange', route);
 
 /* ---------- getting the figures ---------- */
 function use(data){
-  DATA = data; P = data.properties || []; byId = {};
+  DATA = data; P = (data.properties || []).filter(function(p){ return !(p.lite && /duplicate row/i.test(p.why || '')); }); byId = {};
   P.forEach(function(p){ byId[p.id] = p; });
   document.body.classList.remove('locked');
 }
