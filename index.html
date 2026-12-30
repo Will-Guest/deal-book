@@ -525,16 +525,30 @@ var HOUSE_SITES = [
   [/iamsold|i am sold/, 'https://www.iamsold.co.uk/'],
   [/price ?linsey/, 'https://pricelinsey.co.uk/']
 ];
-function houseSite(name){
+/* The website for an auction house, with no upkeep: a known one from the list above; else the auction house's own site
+   when one of its lots is listed there; else a web search for its name, so a new auction house always gets a link. */
+function houseSite(name, lots){
   var n = String(name || '').toLowerCase();
   for (var i = 0; i < HOUSE_SITES.length; i++) if (HOUSE_SITES[i][0].test(n)) return HOUSE_SITES[i][1];
-  return null;
+  for (var j = 0; j < (lots || []).length; j++) {
+    var m = /^https:\/\/([a-z0-9.-]+)\//i.exec(safeUrl(lots[j].listing) || '');
+    if (m && !/rightmove|zoopla|onthemarket|primelocation|google\./i.test(m[1])) return 'https://' + m[1] + '/';
+  }
+  return n ? 'https://www.google.com/search?q=' + encodeURIComponent(name + ' property auction') : null;
 }
 var HOUSE_COLOURS = ['#e07b00','#3b82f6','#a855f7','#ec4899','#ef4444','#eab308','#06b6d4','#6366f1'];
 function houseColours(ev){
   var keys = [], map = {};
   ev.forEach(function(e){ if (e.kind === 'sale' && keys.indexOf(e.key) < 0) keys.push(e.key); });
-  keys.sort().forEach(function(k, i){ map[k] = HOUSE_COLOURS[i % HOUSE_COLOURS.length]; });
+  // each auction house keeps its own colour from its name, whatever else is in the diary; only when two that are
+  // both showing would share a colour does the later one in the alphabet move to the next free colour
+  var used = {};
+  keys.sort().forEach(function(k){
+    var hsh = 0; for (var i = 0; i < k.length; i++) hsh = (hsh * 31 + k.charCodeAt(i)) >>> 0;
+    var at = hsh % HOUSE_COLOURS.length, tries = 0;
+    while (used[at] && tries++ < HOUSE_COLOURS.length) at = (at + 1) % HOUSE_COLOURS.length;
+    used[at] = 1; map[k] = HOUSE_COLOURS[at];
+  });
   return map;
 }
 function events(){
@@ -576,14 +590,14 @@ function lotRow(p, withSeller){
 }
 var COLS = {};
 function evItem(e, open){
-  var site = e.kind === 'sale' ? houseSite(e.name) : null, col = e.kind === 'sale' && COLS[e.key] ? ' style="background:' + COLS[e.key] + '"' : '';
+  var site = e.kind === 'sale' ? houseSite(e.name, e.lots) : null, col = e.kind === 'sale' && COLS[e.key] ? ' style="background:' + COLS[e.key] + '"' : '';
   if (e.kind === 'view') return '<button class="lot solo" data-go="' + esc(e.p.id) + '"><span class="dot view"></span><span><b>' + esc(e.p.name) + '</b><small>Viewing · ' + esc(shortDate(e.date)) + ' · ' + esc(e.p.area) + '</small></span><em>' + esc(countdown(e.date)) + '</em></button>';
   var n = e.lots.length, what = e.kind === 'fri' ? n + (n === 1 ? ' property' : ' properties') + ' with estate agents'
     : (e.online === n ? 'online auction' : 'auction') + ' · ' + n + (n === 1 ? ' lot' : ' lots') + ' we are looking at';
   return '<details class="house"' + (open ? ' open' : '') + '><summary><span class="dot' + (e.kind === 'fri' ? ' fri' : '') + '"' + col + '></span><span class="t"><b>' +
     esc(e.name || 'Auction') + '</b><small>' + esc(shortDate(e.date)) + ' · ' + what + '</small></span><em>' + esc(countdown(e.date)) + '</em></summary>' +
     '<div class="lots">' + e.lots.map(function(p){ return lotRow(p, e.kind === 'fri'); }).join('') +
-    (site ? '<a class="sitelink" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer">Open the ' + esc(e.name) + ' website</a>' : '') + '</div></details>';
+    (site ? '<a class="sitelink" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer">' + (site.indexOf('google.com/search') > 0 ? 'Find the ' + esc(e.name) + ' website' : 'Open the ' + esc(e.name) + ' website') + '</a>' : '') + '</div></details>';
 }
 function calendar(){
   var ev = events(), byDay = {};
@@ -619,10 +633,10 @@ function calendar(){
     var ym = iso(m).slice(0,7), allSales = ev.filter(function(e){ return e.kind === 'sale' && e.date.slice(0,7) === ym; }), sales = allSales.filter(function(e){ return e.date >= iso(today); }), past = allSales.length - sales.length;
     h += '</div><div class="alist"><h3>Auctions in ' + esc(m.toLocaleDateString('en-GB', {month:'long'})) + '</h3>' +
       (sales.length ? sales.map(function(e){
-        var site = houseSite(e.name), n = e.lots.length, gone = e.date < iso(today);
+        var site = houseSite(e.name, e.lots), n = e.lots.length, gone = e.date < iso(today);
         return '<div class="arow' + (gone ? ' gone' : '') + '"><button data-day="' + e.date + '"><span class="dot" style="background:' + COLS[e.key] + '"></span><span><b>' + esc(e.name || 'Auction') + '</b>' +
           '<small>' + esc(shortDate(e.date)) + ' · ' + n + (n === 1 ? ' lot' : ' lots') + (gone ? ' · gone' : '') + '</small></span></button>' +
-          (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener noreferrer" aria-label="Open the ' + esc(e.name) + ' website">Website</a>' : '') + '</div>';
+          (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener noreferrer" aria-label="Open the ' + esc(e.name) + ' website">' + (site.indexOf('google.com/search') > 0 ? 'Find site' : 'Website') + '</a>' : '') + '</div>';
       }).join('') : '<p class="note" style="margin-top:6px">' + (past ? 'No more auctions this month.' : 'No auctions in the diary for this month yet.') + '</p>') +
       (past ? '<p class="note" style="margin-top:8px;font-size:15px">' + past + (past === 1 ? ' auction' : ' auctions') + ' earlier this month. Tap a coloured day to see how it went.</p>' : '') + '</div></div></section>';
     if (picked && picked.slice(0,7) === iso(m).slice(0,7)) h += '<section class="group" id="picked" style="margin-top:18px"><header><h2>' + esc(longDate(picked)) + '</h2></header><div class="agenda slim">' +
