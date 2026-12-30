@@ -165,6 +165,21 @@ details.report summary span{margin-left:auto;font-weight:400;font-size:14px;colo
 .arow a{flex:none;display:flex;align-items:center;padding:0 14px;border-left:1px solid var(--line);color:var(--green);font-weight:700;font-size:15px;text-decoration:none}
 .arow.gone b{color:var(--soft);font-weight:400}
 .sitelink{display:block;text-align:center;margin:10px 0 6px;padding:11px;border-radius:12px;border:2px solid var(--green);color:var(--green);font-weight:700;text-decoration:none}
+.evd{border-top:1px solid var(--line);margin-top:12px;padding-top:2px}
+.evd + .evd{margin-top:0}
+.evd summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;font-weight:700;font-size:17px;color:var(--green)}
+.evd summary::-webkit-details-marker{display:none}
+.evd summary small{display:block;font-weight:400;font-size:15px;color:var(--soft)}
+.evd summary i{flex:none;font-style:normal;font-weight:400;font-size:26px;line-height:1;width:16px;text-align:center}
+.evd summary i::before{content:"+"}
+.evd[open] summary i::before{content:"\2212"}
+.evd h4{font-size:16px;margin:16px 0 0}
+.evd .note{margin-top:4px;font-size:15px}
+.evd[open]{padding-bottom:6px}
+.comps li span:first-child{min-width:0}
+.comps li small{display:block;color:var(--soft);font-size:14.5px;font-weight:400}
+.comps li .num{text-align:right;flex:none}
+.comps a{color:var(--green);font-weight:700}
 .agenda{display:flex;flex-direction:column;gap:10px;align-items:stretch}
 .agenda.slim{gap:8px}
 h2.quiet{font-size:19px;color:var(--soft)}
@@ -495,6 +510,7 @@ function detail(p){
     (p.refurb != null && !p.outcome ? '<p class="note">' + (benChecked(p) ? 'Ben has checked the refurb figure, so it is our own number.' : 'The refurb is Claude\u2019s estimate from the viewing. Ben has not checked it yet, so it and our maximum may still move.') + '</p>' : '') +
     (p.estimate && p.gdv ? '<p class="note">The value is a first estimate from nearby sales. It gets checked after the viewing.</p>' : '') +
     (p.seller ? '<p class="note">Sold by ' + esc(p.seller.replace(/\s+covering\s.*$/i, '')) + (p.method ? ' · ' + esc(p.method === 'Modern method' ? 'online auction' : p.method.toLowerCase()) : '') + '</p>' : '') + '</div>';
+  h += evidence(p);
   if (p.scope && p.scope.length){
     h += '<div class="panel"><h3>What the refurb covers</h3><ul class="lines">' +
       p.scope.map(function(s){ return '<li><span>' + esc(s.item) + '</span><span class="num">' + esc(gbp(s.cost)) + '</span></li>'; }).join('') +
@@ -509,6 +525,33 @@ function detail(p){
   view.innerHTML = h;
 }
 
+/* How we got the value and the rent: the comparables and estimates behind them, as two drop-downs.
+   Whatever is typed in the deal sheet is shown; where that is empty, the weekly scan's own list, and it says so. */
+function evList(list, perMonth){
+  return '<ul class="lines comps">' + list.map(function(c){
+    var small = [c.d, c.t, c.b ? c.b + ' bed' : ''].filter(Boolean).join(' \u00b7 ');
+    var name = esc(c.a || (perMonth ? 'Rent nearby' : 'Sold nearby'));
+    var link = safeUrl(c.u);
+    return '<li><span>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + name + '</a>' : name) +
+      (small ? '<small>' + esc(small) + '</small>' : '') + '</span><span class="num">' + esc(gbp(c.v)) + (perMonth ? '<small>a month</small>' : '') + '</span></li>';
+  }).join('') + '</ul>';
+}
+function evFigs(rows){
+  rows = rows.filter(function(r){ return r[1] != null; });
+  return rows.length ? '<ul class="lines">' + rows.map(function(r){ return '<li><span>' + esc(r[0]) + '</span><span class="num">' + esc(gbp(r[1])) + '</span></li>'; }).join('') + '</ul>' : '';
+}
+function evWho(src){ return src === 'sheet' ? 'These are the ones we picked ourselves.' : 'First pass from the weekly scan. We have not picked our own yet, so some may be poor matches.'; }
+function evidence(p){
+  var e = p.ev; if (!e) return '';
+  var h = '';
+  var vf = evFigs([['Zoopla estimate', e.zoopla], ['Rightmove estimate', e.rightmove], ['Hometrack report', e.hometrack], ['Scan, from nearby sold prices', e.scanGdv], ['Typical for the area', e.card]]);
+  if (vf || e.s) h += '<details class="evd"><summary><span>How we got the value' + (e.s ? '<small>' + e.s.length + ' sold nearby</small>' : '') + '</span><i></i></summary>' +
+    vf + (e.s ? '<h4>Sold nearby</h4><p class="note">' + evWho(e.ss) + '</p>' + evList(e.s, false) : '') + '</details>';
+  var rf = evFigs([['Hometrack rent estimate', e.htRent], ['Scan, from nearby lets', e.scanRent], ['Typical for the area', e.rcard]]);
+  if (rf || e.r) h += '<details class="evd"><summary><span>How we got the rent' + (e.r ? '<small>' + e.r.length + ' to let nearby</small>' : '') + '</span><i></i></summary>' +
+    rf + (e.r ? '<h4>Rents nearby</h4><p class="note">' + evWho(e.rs) + '</p>' + evList(e.r, true) : '') + '</details>';
+  return h ? '<div class="panel"><h3>Where the value and rent come from</h3>' + h + '</div>' : '';
+}
 var picked = null;
 function houseName(x){ return String(x || '').replace(/\s+covering\s.*$/i, '').replace(/\s*\/.*$/, '').trim(); }
 function houseKey(x){ return houseName(x).toLowerCase().replace(/\b(property|auctions?|auctioneers?|nationwide|residential|kal sangra)\b/g, '').replace(/[^a-z0-9]/g, ''); }
