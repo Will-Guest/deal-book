@@ -763,7 +763,7 @@ function post(body){
 function ask(code, have){ return post({a:'get', code:code, have:have || '', dev:devId(), name:devName()}); }
 
 /* ---------- which devices may open the book ---------- */
-var ME = null, DEV = null, showDevices = false, gateEl = document.getElementById('gate');
+var ME = null, DEV = null, showDevices = false, gateShown = null, gateEl = document.getElementById('gate');
 function clock(ms){ return new Date(ms).toLocaleString('en-GB', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); }
 function took(r){ if (r && r.me) { ME = r.me; DEV = r.devices || null; } gate(); }
 function gate(){
@@ -771,23 +771,24 @@ function gate(){
   if (DATA && ME && ME.approver && DEV) {
     DEV.waiting.forEach(function(w){
       h += '<div class="ask" role="alert"><p><b>' + esc(w.name) + '</b> wants to open the deal book.' + (w.tag ? '<span class="tag">Check number <b>' + esc(w.tag) + '</b></span>' : '') + '<small>Asked ' + esc(clock(w.asked)) + '. Only allow it if its screen shows the same number.</small></p>' +
-        '<div class="two"><button data-allow="' + esc(w.id) + '">Allow</button><button class="no" data-remove="' + esc(w.id) + '" data-sure="1">Refuse</button></div></div>';
+        '<div class="two"><button data-allow="' + esc(w.id) + '" data-tag="' + esc(w.tag || '') + '">Allow</button><button class="no" data-remove="' + esc(w.id) + '" data-sure="1">Refuse</button></div></div>';
     });
     if (showDevices) h += '<div class="ask plain"><p><b>Devices allowed to open the deal book</b><small>A new device has to be allowed from this one.</small></p><ul>' +
       DEV.allowed.map(function(x){ return '<li><span><b>' + esc(x.name) + '</b><small>' + (x.me ? 'This device' : 'Last opened ' + esc(clock(x.last))) + (x.approver ? ' · can allow others' : '') + '</small></span>' +
         (x.me ? '' : '<span class="acts">' + (x.approver ? '' : '<button class="no" data-promote="' + esc(x.id) + '">Let it allow others</button>') + '<button class="no" data-remove="' + esc(x.id) + '">Remove</button></span>') + '</li>'; }).join('') +
       '</ul><div class="two"><button class="no" data-closedev>Close</button></div></div>';
   }
-  gateEl.innerHTML = h;
+  if (h === gateShown) return;   // nothing changed: leave the boxes alone, so a button cannot move under a finger
+  gateShown = h; gateEl.innerHTML = h;
 }
 gateEl.addEventListener('click', function(e){
   var t = e.target.closest('[data-allow],[data-remove],[data-promote],[data-closedev]'); if (!t) return;
   if ('closedev' in t.dataset) { showDevices = false; gate(); return; }
   if (t.dataset.remove && !t.dataset.sure) { t.dataset.sure = '1'; t.textContent = 'Tap again to remove'; return; }
   var target = t.dataset.allow || t.dataset.remove || t.dataset.promote; t.disabled = true;
-  post({a:'dev', code:store.get('dbk_code'), dev:devId(), target:target, 'do': t.dataset.allow ? 'allow' : t.dataset.promote ? 'promote' : 'remove'})
-    .then(function(r){ if (r.ok) DEV = r.devices; gate(); if (DATA && location.hash.indexOf('#p-') !== 0) { var y = window.scrollY; route(); window.scrollTo(0, y); } })
-    .catch(function(){ gate(); });
+  post({a:'dev', code:store.get('dbk_code'), dev:devId(), target:target, tag:t.dataset.tag || '', 'do': t.dataset.allow ? 'allow' : t.dataset.promote ? 'promote' : 'remove'})
+    .then(function(r){ if (r.devices) DEV = r.devices; gateShown = null; gate(); if (DATA && location.hash.indexOf('#p-') !== 0) { var y = window.scrollY; route(); window.scrollTo(0, y); } })
+    .catch(function(){ gateShown = null; gate(); });
 });
 document.addEventListener('click', function(e){
   if (!e.target.closest('[data-devices]')) return;
@@ -838,8 +839,9 @@ function lock(message){
       btn.disabled = false; btn.textContent = 'Open the book';
       err.textContent = r.why === 'locked' ? 'Too many wrong tries. Please wait an hour and try again.'
         : r.why === 'code' ? 'That passcode is not right. Check it and try again.'
-        : r.why === 'full' ? 'Too many devices already. Ask Will to remove one.'
+        : r.why === 'full' ? 'Too many devices are waiting or allowed. Ask Will to refuse or remove one.'
         : r.why === 'device' ? 'This page is out of date. Close it and open it again.'
+        : r.why === 'busy' || r.why === 'error' ? 'The book is busy. Wait a minute and try again.'
         : 'The book is empty at the moment. Please try again later.';
     }).catch(function(){
       btn.disabled = false; btn.textContent = 'Open the book';
